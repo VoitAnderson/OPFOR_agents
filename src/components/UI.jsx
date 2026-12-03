@@ -2,7 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 
 export const VerifiedBadge = ({ className = '' }) => (
   <span className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-emerald-400/90 ${className}`}>
-    <ShieldCheck size={12} strokeWidth={2.4} /> Roblox Verified
+    <ShieldCheck size={12} strokeWidth={2.4} /> Verified
   </span>
 )
 

@@ -1,2 +1,4 @@
 node_modules/
-.env
+.envgit add .gitignore
+git commit -m "fix: remove node_modules and secrets from repo"
+git push origin main

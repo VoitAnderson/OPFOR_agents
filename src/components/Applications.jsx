@@ -9,44 +9,35 @@ const STATUS = {
 }
 
 export default function Applications({ apps, contracts, onBack }) {
-  // Поддержка разных структур данных (contract_id или contractId)
-  const rows = apps.map(a => ({ 
-    ...a, 
-    contract: contracts.find(c => c.id === (a.contract_id || a.contractId)) 
-  }))
+  const rows = apps.map(a => ({ ...a, contract: contracts.find(c => c.id === a.contract_id) }))
   
   return (
-    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10 animate-fade-up">
-      <h2 className="font-mono text-lg sm:text-xl font-bold text-white uppercase tracking-[0.12em] mb-1.5">Мои отклики</h2>
-      <p className="text-xs text-slate-500 mb-6"><span className="font-mono text-olive-light">{rows.length}</span> активных заявок</p>
-      
-      {rows.length === 0 ? (
-        <EmptyState icon={ClipboardList} title="Откликов пока нет" hint="Перейдите на доску контрактов и откликнитесь на подходящую роль." />
-      ) : (
+    <section className="max-w-5xl mx-auto px-4 py-10 animate-fade-up">
+      <h2 className="font-mono text-lg font-bold text-white uppercase mb-6">Мои отклики</h2>
+      {rows.length === 0 ? <EmptyState icon={ClipboardList} title="Нет откликов" /> : (
         <div className="space-y-3">
           {rows.map(r => {
             const st = STATUS[r.status] || STATUS.pending
             const I = st.icon
-            const role = r.contract?.role || r.contract?.role_type;
-            const roleLabel = ROLE_TYPES.find(t => t.value === role)?.label || role || 'Роль';
+            const roleLabel = ROLE_TYPES.find(t => t.value === r.contract?.role)?.label || 'Роль'
             
             return (
-              <div key={r.id} className="tac-panel clip-corner p-4 flex flex-wrap items-center gap-4">
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-olive-light mb-1">{roleLabel}</p>
-                  <p className="text-[14px] font-semibold text-white truncate">{r.contract?.title || 'Контракт удален'}</p>
-                  <p className="font-mono text-[10.5px] text-slate-600 mt-1">
-                    Отправлено: {new Date(r.created_at || Date.now()).toLocaleDateString('ru-RU')}
-                    {r.gear_listed && r.gear_listed.length > 0 && ` · ${r.gear_listed.join(', ')}`}
+              <div key={r.id} className="tac-panel p-4 flex justify-between items-center">
+                <div>
+                  <p className="text-[10px] font-mono text-olive-light uppercase mb-1">{roleLabel}</p>
+                  <p className="text-sm font-semibold text-white">{r.contract?.title || 'Контракт был удален'}</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Отправлено: {new Date(r.created_at).toLocaleDateString('ru-RU')}
+                    {r.gear_listed.length > 0 && ` · Снаряжение: ${r.gear_listed.join(', ')}`}
                   </p>
                 </div>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border font-mono text-[10.5px] uppercase tracking-wider shrink-0 ${st.cls}`}><I size={12} /> {st.label}</span>
+                <span className={`text-xs font-mono border px-2 py-1 rounded flex items-center gap-1 ${st.cls}`}><I size={12}/> {st.label}</span>
               </div>
             )
           })}
         </div>
       )}
-      <button onClick={onBack} className="tac-btn-ghost mt-6">Вернуться к контрактам</button>
+      <button onClick={onBack} className="tac-btn-ghost mt-6">Назад</button>
     </section>
   )
 }
