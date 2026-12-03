@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Crosshair, ChevronDown, LogOut, Link2, FlaskConical, ShieldAlert } from 'lucide-react'
+import { Crosshair, ChevronDown, LogOut, Link2, ShieldAlert } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Avatar } from './UI'
 
@@ -11,14 +11,13 @@ const TABS = [
 ]
 
 export default function Navbar({ tab, setTab, onLink }) {
-  const { user, loginDemo, logout } = useAuth()
+  const { user, loginDiscord, logout } = useAuth()
   const [menu, setMenu] = useState(false)
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-ink-900/90 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16 gap-4">
         
-        {/* Логотип-иконка */}
         <button onClick={() => setTab('board')} className="flex items-center gap-3 shrink-0 group">
           <span className="grid place-items-center w-9 h-9 rounded bg-olive/20 border border-olive-light/40 text-olive-light group-hover:bg-olive/30 transition-colors">
             <Crosshair size={18} strokeWidth={2.2} />
@@ -29,7 +28,6 @@ export default function Navbar({ tab, setTab, onLink }) {
           </span>
         </button>
 
-        {/* Навигация */}
         <nav className="hidden lg:flex gap-1">
           {TABS.map(t => (
             <button 
@@ -50,7 +48,6 @@ export default function Navbar({ tab, setTab, onLink }) {
           )}
         </nav>
 
-        {/* Профиль / Вход */}
         <div className="flex items-center gap-2">
           {user ? (
             <div className="relative">
@@ -68,6 +65,10 @@ export default function Navbar({ tab, setTab, onLink }) {
                       <p className="font-mono text-[10px] text-slate-500 uppercase">Оператор</p>
                       <p className="text-sm text-white truncate">{user.discord_username}</p>
                     </div>
+                    {/* Кнопка админки для мобильных устройств */}
+                    {user.isAdmin && (
+                      <button onClick={() => { setMenu(false); setTab('admin') }} className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-white/5 rounded flex gap-2 items-center mb-1"><ShieldAlert size={14}/> Админ-панель</button>
+                    )}
                     <button onClick={() => { setMenu(false); onLink() }} className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 rounded flex gap-2 items-center"><Link2 size={14}/> Привязать аккаунты</button>
                     <button onClick={() => { setMenu(false); logout() }} className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-white/5 rounded flex gap-2 items-center"><LogOut size={14}/> Выйти</button>
                   </div>
@@ -75,10 +76,7 @@ export default function Navbar({ tab, setTab, onLink }) {
               )}
             </div>
           ) : (
-            <div className="flex gap-2">
-              <button onClick={loginDemo} className="tac-btn-primary !py-2 !px-3 text-xs">Войти</button>
-              <button onClick={loginDemo} className="tac-btn-ghost !py-2 !px-3 text-xs"><FlaskConical size={14} /> Демо</button>
-            </div>
+            <button onClick={loginDiscord} className="tac-btn-primary !py-2 !px-4 text-xs">Войти через Discord</button>
           )}
         </div>
       </div>
