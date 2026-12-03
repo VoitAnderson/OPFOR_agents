@@ -1,65 +1,124 @@
-import { useState, useRef } from 'react'
-import { Star, Send, Users } from 'lucide-react'
-import { Avatar, VerifiedBadge, EmptyState } from './UI'
+import { useState } from 'react'
+import { Send, Users, Search, ShieldCheck, Award } from 'lucide-react'
+import { Avatar, EmptyState } from './UI'
 
 export default function Actors({ actors = [], onInvite }) {
+  const [search, setSearch] = useState('')
+  const [onlyVerified, setOnlyVerified] = useState(false)
+
+  const filtered = actors.filter(a => {
+    if (onlyVerified && !a.roblox_verified) return false
+    if (!search.trim()) return true
+    const q = search.toLowerCase()
+    const inName = (a.roblox_username || '').toLowerCase().includes(q) || (a.discord_username || '').toLowerCase().includes(q)
+    const inTags = (a.tags || []).some(t => t.toLowerCase().includes(q))
+    const inBio = (a.bio || '').toLowerCase().includes(q)
+    return inName || inTags || inBio
+  })
+
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 animate-fade-up">
-      <div className="mb-6">
-        <h2 className="font-mono text-lg font-bold text-white uppercase">База актеров</h2>
-        <p className="text-xs text-slate-500 mt-1">{actors.length} операторов в базе</p>
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6 pb-4 border-b border-white/[0.07]">
+        <div>
+          <span className="font-mono text-[10px] text-slate-500 uppercase tracking-[0.2em]">ЛИЧНЫЙ СОСТАВ // БАЗА ОПЕРАТИВНИКОВ</span>
+          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-1">Каталог актёров BRM5</h1>
+          <p className="text-xs text-slate-400 mt-1">В строю: <strong className="text-slate-200">{actors.length}</strong> • Показано: {filtered.length}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => setOnlyVerified(!onlyVerified)}
+            className={`px-3 py-1.5 rounded font-mono text-[11px] uppercase border flex items-center gap-1.5 transition-colors ${
+              onlyVerified
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-white/[0.02] border-white/10 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <ShieldCheck size={13} /> Roblox Verified
+          </button>
+
+          <div className="relative w-56 sm:w-64">
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Ник, GPNVG, Multicam..."
+              className="tac-input !py-1.5 !pl-8 text-xs"
+            />
+          </div>
+        </div>
       </div>
-      
-      {actors.length === 0 ? (
-        <EmptyState icon={Users} title="База пуста" hint="Как только игроки начнут регистрироваться, они появятся здесь." />
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title={actors.length === 0 ? 'Состав формируется' : 'Никого не найдено'}
+          hint={actors.length === 0 ? 'Игроки, прошедшие отбор в актёры, автоматически появятся в этом реестре.' : 'Попробуйте изменить поисковый запрос или отключить фильтр верификации.'}
+        />
       ) : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {actors.map(a => <ActorCard key={a.id} a={a} onInvite={onInvite} />)}
+          {filtered.map(a => {
+            const displayName = a.roblox_username || a.discord_username || 'Оперативник'
+            return (
+              <article key={a.id} className="tac-panel tac-panel-interactive p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar name={displayName} size={42} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <h2 className="font-mono text-sm font-bold text-white truncate">{displayName}</h2>
+                          {a.roblox_verified && (
+                            <span title="Аккаунт Roblox подтверждён" className="text-emerald-400 shrink-0">
+                              <ShieldCheck size={14} />
+                            </span>
+                          )}
+                        </div>
+                        {a.discord_username && (
+                          <p className="font-mono text-[11px] text-slate-500 truncate">@{a.discord_username}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 text-slate-300 shrink-0">
+                      {a.hourly_rate > 0 ? `${a.hourly_rate} R$` : 'ДОГОВОРНАЯ'}
+                    </span>
+                  </div>
+
+                  {a.bio ? (
+                    <p className="text-xs text-slate-300/90 leading-relaxed line-clamp-2 mb-3 bg-black/25 p-2.5 rounded border border-white/[0.04]">
+                      {a.bio}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-500 italic mb-3">Специализация не указана</p>
+                  )}
+
+                  {Array.isArray(a.tags) && a.tags.length > 0 && (
+                    <div className="flex gap-1.5 flex-wrap mb-4">
+                      {a.tags.map((t, idx) => (
+                        <span key={idx} className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-slate-300">
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-between items-center mt-auto border-t border-white/[0.06] pt-3">
+                  <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+                    <Award size={13} className="text-amber-400" />
+                    Операций: <strong className="text-white">{a.completed_orders || 0}</strong>
+                  </span>
+                  <button onClick={() => onInvite(a)} className="tac-btn-ghost !py-1.5 !px-3 text-[11px]">
+                    <Send size={12} /> Пригласить
+                  </button>
+                </div>
+              </article>
+            )
+          })}
         </div>
       )}
     </section>
-  )
-}
-
-function ActorCard({ a, onInvite }) {
-  const cardRef = useRef(null)
-
-  const handleMouseMove = (e) => {
-    if (!cardRef.current) return
-    const rect = cardRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -10
-    const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 10
-    cardRef.current.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`
-    cardRef.current.style.boxShadow = '0 25px 50px -12px rgba(107,142,35,0.3)'
-  }
-
-  const handleMouseLeave = () => {
-    if (!cardRef.current) return
-    cardRef.current.style.transform = `perspective(1000px) rotateX(0) rotateY(0) scale3d(1, 1, 1)`
-    cardRef.current.style.boxShadow = ''
-  }
-
-  return (
-    <article ref={cardRef} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} className="tilt-card tac-panel clip-corner p-4 flex flex-col">
-      <div className="flex gap-3 mb-3">
-        <Avatar name={a.roblox_username || 'Player'} size={48} />
-        <div className="flex-1">
-          <p className="font-mono text-[13.5px] font-bold text-white">{a.roblox_username}</p>
-          <p className="text-[11px] text-slate-500">@{a.discord_username}</p>
-          {a.roblox_verified && <VerifiedBadge className="mt-1" />}
-        </div>
-        <div className="text-right">
-          <p className="font-mono text-[13px] font-bold text-amber-tactical">{a.hourly_rate > 0 ? `${a.hourly_rate} R$` : 'Free'}</p>
-        </div>
-      </div>
-      <p className="text-[12.5px] text-slate-500 line-clamp-2 mb-3">{a.bio}</p>
-      <div className="flex gap-1.5 mb-4 flex-wrap">{(a.tags || []).map(t => <span key={t} className="tac-chip">{t}</span>)}</div>
-      <div className="flex justify-between items-center mt-auto border-t border-white/[0.06] pt-3">
-        <span className="text-[11px] font-mono text-slate-500"><Star size={12} className="inline text-amber-tactical mr-1"/>{a.completed_orders || 0} заказов</span>
-        <button onClick={() => onInvite(a)} className="tac-btn-ghost !py-1.5 !px-3 text-[11px]"><Send size={12} /> Пригласить</button>
-      </div>
-    </article>
   )
 }
