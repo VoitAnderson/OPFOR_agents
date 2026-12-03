@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Crosshair, Plus, Search, CheckCircle2, MapPin, Calendar, Users, ShieldCheck, ArrowUpRight } from 'lucide-react'
 
 const ROLE_TABS = [
-  { id: 'all', label: 'Все операции' },
+  { id: 'all', label: 'Все заказы' },
   { id: 'opfor', label: 'OPFOR / POD' },
   { id: 'civ', label: 'Заложники / VIP' },
   { id: 'pilot', label: 'Пилоты / Техника' },
@@ -37,19 +37,25 @@ export default function Board({ contracts = [], myApps = [], actors = [], onAppl
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       
-      {/* Верхний диспетчерский блок: заголовок + сводка */}
-      <div className="tac-panel p-6 sm:p-8 mb-8 border-l-2 border-olive-light">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      {/* Верхний блок с фоновым артом /logo.png */}
+      <div className="tac-panel relative overflow-hidden p-6 sm:p-9 mb-8 border-l-2 border-olive-light">
+        <div
+          className="absolute inset-y-0 right-0 w-full sm:w-2/3 pointer-events-none bg-no-repeat bg-right bg-cover opacity-25"
+          style={{ backgroundImage: "url('/logo.png')" }}
+        />
+        <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#0e100f] via-[#0e100f]/90 to-[#0e100f]/30" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 font-mono text-[10px] text-slate-400 uppercase tracking-[0.2em] mb-2.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>BLACKHAWK RESCUE MISSION 5 // RU CASTING BOARD</span>
+              <span>BLACKHAWK RESCUE MISSION 5 // RU CASTING</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
-              Координация актёров <span className="text-olive-light">OPFOR</span> и <span className="text-red-400">POD</span> для приватных операций
+              Найди актёров <span className="text-olive-light">OPFOR</span> и <span className="text-red-400">POD</span> для своего сервера BRM5
             </h1>
-            <p className="text-slate-400 text-xs sm:text-sm mt-2.5 leading-relaxed">
-              Единая база русскоязычного комьюнити для набора отыгрывающих противников, заложников, пилотов и статистов на тренировки, ивенты и съёмки.
+            <p className="text-slate-300 text-xs sm:text-sm mt-3 leading-relaxed">
+              Собирай отыгрывающих противников, заложников и пилотов на тренировки фракций, милсим-рейды и съёмки роликов — без долгого поиска в чатах.
             </p>
           </div>
 
@@ -58,23 +64,22 @@ export default function Board({ contracts = [], myApps = [], actors = [], onAppl
               <Plus size={15} /> Разместить контракт
             </button>
             <div className="grid grid-cols-3 gap-2 pt-1">
-              <div className="bg-white/[0.03] border border-white/[0.07] rounded px-3 py-2 text-center">
+              <div className="bg-black/50 backdrop-blur-sm border border-white/[0.08] rounded px-3 py-2 text-center">
                 <span className="block font-mono text-sm font-bold text-white leading-none">{actors.length}</span>
-                <span className="block font-mono text-[9px] text-slate-500 uppercase mt-1">Актёров</span>
+                <span className="block font-mono text-[9px] text-slate-400 uppercase mt-1">Актёров</span>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.07] rounded px-3 py-2 text-center">
+              <div className="bg-black/50 backdrop-blur-sm border border-white/[0.08] rounded px-3 py-2 text-center">
                 <span className="block font-mono text-sm font-bold text-white leading-none">{contracts.length}</span>
-                <span className="block font-mono text-[9px] text-slate-500 uppercase mt-1">Заказов</span>
+                <span className="block font-mono text-[9px] text-slate-400 uppercase mt-1">Заказов</span>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.07] rounded px-3 py-2 text-center">
+              <div className="bg-black/50 backdrop-blur-sm border border-white/[0.08] rounded px-3 py-2 text-center">
                 <span className="block font-mono text-sm font-bold text-emerald-400 leading-none">{freeSlots}</span>
-                <span className="block font-mono text-[9px] text-slate-500 uppercase mt-1">Слотов</span>
+                <span className="block font-mono text-[9px] text-slate-400 uppercase mt-1">Слотов</span>
               </div>
             </div>
           </div>
         </div>
       </div>
-
       {/* Панель фильтрации */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div className="flex flex-wrap gap-1.5">
@@ -121,8 +126,8 @@ export default function Board({ contracts = [], myApps = [], actors = [], onAppl
       {filtered.length === 0 ? (
         <div className="tac-panel p-14 text-center">
           <Crosshair size={28} className="mx-auto text-slate-600 mb-3" />
-          <p className="font-mono text-xs uppercase tracking-wider text-slate-300">Нет активных контрактов по заданным параметрам</p>
-          <p className="text-xs text-slate-500 mt-1 mb-5">Создайте новый заказ, чтобы собрать состав актёров на свой сервер.</p>
+          <p className="font-mono text-xs uppercase tracking-wider text-slate-300">Активных контрактов пока нет</p>
+          <p className="text-xs text-slate-500 mt-1 mb-5">Создай первый заказ, чтобы собрать состав актёров на свой приватный сервер.</p>
           <button onClick={onCreate} className="tac-btn-primary text-xs">
             <Plus size={14} /> Создать контракт
           </button>
