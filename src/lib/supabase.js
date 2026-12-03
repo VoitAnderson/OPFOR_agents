@@ -1,13 +1,20 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js'
 
-// Подключение Supabase в перспективе. Пока работаем в Демо-режиме:
-// если переменные окружения не заданы — клиент остается null,
-// и AuthContext автоматически переключается на локальный стейт.
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || null;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || null;
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || null
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || null
 
 export const supabase = SUPABASE_URL && SUPABASE_ANON_KEY
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+  : null
 
-export const isSupabaseEnabled = Boolean(supabase);
+export const isSupabaseEnabled = Boolean(supabase)
+
+export async function sendNotification(userId, title, message, type = 'info') {
+  if (!supabase || !userId) return
+  await supabase.from('notifications').insert({
+    user_id: userId,
+    title,
+    message,
+    type,
+  })
+}
