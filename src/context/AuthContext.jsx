@@ -5,9 +5,12 @@ const Ctx = createContext(null)
 const CACHE_KEY = 'brm5_cached_user'
 
 export function AuthProvider({ children }) {
-  // Сразу подхватываем сохранённый профиль из кэша, чтобы вход был мгновенным
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(CACHE_KEY)) } catch { return null }
+    try {
+      return JSON.parse(localStorage.getItem(CACHE_KEY))
+    } catch {
+      return null
+    }
   })
   const [loading, setLoading] = useState(true)
 
@@ -25,19 +28,36 @@ export function AuthProvider({ children }) {
     }
 
     const m = sessionUser.user_metadata || {}
-    const { data: profile, error } = await supabase
+    let { data: profile, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', sessionUser.id)
-      .single()
+      .maybeSingle()
 
-    // Если сеть временно отвалилась, но сессия жива — не выкидываем пользователя
+    // Если сеть временно отвалилась, но сессия жива — оставляем кэшированный профиль
     if (error && user?.id === sessionUser.id) {
       setLoading(false)
       return
     }
 
-    const role = profile?.role || user?.role || 'guest'
+    // Если профиль ещё не создан триггером — создаём его вручную с ролью 'guest'
+    if (!profile && !error) {
+      const newProfile = {
+        id: sessionUser.id,
+        display_name: m.full_name || m.name || 'Оператор',
+        discord_username: m.preferred_username || m.full_name || m.name || 'Operator',
+        discord_avatar: m.avatar_url || null,
+        role: 'guest',
+      }
+      const { data: created } = await supabase
+        .from('profiles')
+        .upsert(newProfile, { onConflict: 'id' })
+        .select()
+        .maybeSingle()
+      profile = created || newProfile
+    }
+
+    const role = profile?.role || 'guest'
 
     saveUser({
       id: sessionUser.id,
@@ -53,15 +73,20 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    if (!supabase) { setLoading(false); return }
+    if (!supabase) {
+      setLoading(false)
+      return
+    }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) loadUserProfile(session.user)
-      else { saveUser(null); setLoading(false) }
+      else {
+        saveUser(null)
+        setLoading(false)
+      }
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      // Выкидываем ТОЛЬКО если пользователь сам нажал "Выйти" (SIGNED_OUT)
       if (event === 'SIGNED_OUT') {
         saveUser(null)
         setLoading(false)
@@ -75,9 +100,20 @@ export function AuthProvider({ children }) {
 
   const submitActorRequest = async ({ gear, experience }) => {
     if (!supabase || !user) return { error: 'Необходимо войти в аккаунт' }
-    const { data: existing } = await supabase.from('actor_requests').select('id').eq('user_id', user.id).eq('status', 'pending').maybeSingle()
+
+    const { data: existing } = await supabase
+      .from('actor_requests')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('status', 'pending')
+      .maybeSingle()
+
     if (existing) return { error: 'Ваша заявка уже находится на рассмотрении' }
-    const { error } = await supabase.from('actor_requests').insert({ user_id: user.id, gear, experience })
+
+    const { error } = await supabase
+      .from('actor_requests')
+      .insert({ user_id: user.id, gear, experience })
+
     return { error: error?.message }
   }
 
@@ -85,7 +121,11 @@ export function AuthProvider({ children }) {
     if (!supabase || !user || totalContractsCount < 4) return false
     if (user.role === 'guest' || user.role === 'actor') {
       const nextRole = user.role === 'actor' ? 'both' : 'client'
-      const { error } = await supabase.from('profiles').update({ role: nextRole }).eq('id', user.id)
+      const { error } = await supabase
+        .from('profiles')
+        .update({ role: nextRole })
+        .eq('id', user.id)
+
       if (!error) {
         saveUser({ ...user, role: nextRole })
         return true
@@ -96,7 +136,10 @@ export function AuthProvider({ children }) {
 
   const loginDiscord = async () => {
     if (!supabase) return
-    await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: window.location.origin } })
+    await supabase.auth.signInWithOAuth({
+      provider: 'discord',
+      options: { redirectTo: window.location.origin },
+    })
   }
 
   const logout = async () => {
