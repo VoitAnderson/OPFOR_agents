@@ -61,6 +61,16 @@ export default function App() {
 
   useEffect(() => {
     loadAllData()
+
+    if (!supabase) return
+    const sub = supabase
+      .channel('public-contracts-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'contracts' }, () => {
+        loadAllData()
+      })
+      .subscribe()
+
+    return () => { supabase.removeChannel(sub) }
   }, [user?.id])
 
   const handleCreate = async (payload) => {
@@ -104,6 +114,7 @@ export default function App() {
     }
     loadAllData()
   }
+
   const handleReject = async (contractId) => {
     if (!supabase) return
     const target = [...pendingContracts, ...contracts].find(c => String(c.id) === String(contractId))
@@ -116,9 +127,13 @@ export default function App() {
     }
     loadAllData()
   }
-
   const submitApplication = async ({ contract, gear, message }) => {
     if (!supabase || !user) return
+
+    const filled = contract.slots?.filled ?? contract.spots_filled ?? 0
+    const total = contract.slots?.total ?? contract.spots_total ?? 1
+    if (filled >= total) return showToast('Все места уже заняты!', 'error')
+
     const { error } = await supabase.from('applications').insert({
       contract_id: contract.id,
       actor_id: user.id,
@@ -134,7 +149,9 @@ export default function App() {
       return showToast(error.message, 'error')
     }
 
-    showToast('Заявка отправлена заказчику!', 'success')
+    await supabase.rpc('sync_contract_spots', { target_contract_id: contract.id })
+
+    showToast('Вы записаны на операцию! Заявка отправлена командиру.', 'success')
     if (contract.client_id) {
       sendNotification(contract.client_id, 'Новый отклик на заказ', `Игрок ${user.discord_username} откликнулся на ваш контракт «${contract.title}».`, 'info')
     }
@@ -148,22 +165,20 @@ export default function App() {
 
     const targetApp = applications.find(a => String(a.id) === String(appId))
     if (targetApp) {
+      await supabase.rpc('sync_contract_spots', { target_contract_id: targetApp.contract_id })
       const targetContract = contracts.find(c => String(c.id) === String(targetApp.contract_id))
-      const acceptedCount = applications.filter(a => String(a.contract_id) === String(targetApp.contract_id) && (String(a.id) === String(appId) ? status === 'accepted' : a.status === 'accepted')).length
-
-      await supabase.from('contracts').update({ spots_filled: acceptedCount }).eq('id', targetApp.contract_id)
 
       sendNotification(
         targetApp.actor_id,
         status === 'accepted' ? 'Вы приняты в операцию!' : 'Отклик отклонён',
         status === 'accepted'
-          ? `Заказчик утвердил вашу кандидатуру на «${targetContract?.title || 'контракт'}». Откройте «Мои отклики» -> Чат отряда.`
+          ? `Заказчик утвердил вашу кандидатуру на «${targetContract?.title || 'контракт'}». Откройте «Отклики» -> Чат отряда.`
           : `Заказчик отклонил ваш отклик на «${targetContract?.title || 'контракт'}».`,
         status === 'accepted' ? 'success' : 'warning'
       )
     }
 
-    showToast(status === 'accepted' ? 'Актёр принят в отряд!' : 'Отклик отклонён', status === 'accepted' ? 'success' : 'info')
+    showToast(status === 'accepted' ? 'Актёр принят в отряд!' : 'Отклик отклонён, место освобождено', status === 'accepted' ? 'success' : 'info')
     loadAllData()
   }
 
@@ -189,6 +204,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col relative bg-transparent overflow-x-hidden">
+      <div
+        className="fixed inset-0 z-0 pointer-events-none bg-no-repeat bg-right-top bg-contain opacity-15"
+        style={{ backgroundImage: "url('/logo.png')" }}
+      />
+      <div className="fixed inset-0 z-0 pointer-events-none bg-gradient-to-r from-[#080908] via-[#080908]/85 to-transparent" />
+
       <div className="relative z-10 flex flex-col min-h-screen">
         <Navbar tab={tab} setTab={setTab} onLink={() => setLinkOpen(true)} onApplyActor={() => setActorModalOpen(true)} />
 
