@@ -34,7 +34,7 @@ export default function Board({ contracts = [], myApps = [], actors = [], onAppl
               <span className="text-red-400/90 font-semibold">«ТОЛЬКО СМЕРТЬ НЕПОПРАВИМА»</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
-              Отбор актёров <span className="text-olive-light">OPFOR</span> и <span className="text-red-400">POD</span> для операций в BRM5
+              Отбор актёров <span className="text-olive-light">OPFOR</span> для операций в BRM5
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm mt-3 leading-relaxed">
               Прямой набор отыгрывающих противников, заложников и пилотов на приватные серверы. Размещай задачу, собирай состав и выходи на вылет.
