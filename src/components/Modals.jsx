@@ -1,129 +1,241 @@
 import { useState } from 'react'
-import { Send, CheckCircle2, Unlink, Loader2 } from 'lucide-react'
-import { Modal } from './UI'
-import { GEAR_PRESETS } from '../lib/mock'
+import { X, CheckCircle2, ShieldAlert, UserPlus, Send, Loader2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 
-export function ApplyModal({ contract, open, onClose, onSubmit, user, onRequireAuth }) {
-  const [gear, setGear] = useState([]); const [msg, setMsg] = useState('')
-  if (!contract) return null
-  const submit = e => { e.preventDefault(); if (!user) return onRequireAuth(); onSubmit({ contract, gear, message: msg }); setGear([]); setMsg(''); onClose(); }
-  
+// 1. Модалка отклика на контракт
+export function ApplyModal({ contract, onClose, onSubmit }) {
+  const [gear, setGear] = useState('')
+  const [message, setMessage] = useState('')
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    const gearList = gear.split(',').map(s => s.trim()).filter(Boolean)
+    onSubmit({ contract, gear: gearList, message: message.trim() })
+  }
+
   return (
-    <Modal open={open} onClose={onClose} title="Заявка" subtitle={contract.title}>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="flex flex-wrap gap-1.5">{GEAR_PRESETS.map(g => <button type="button" key={g} onClick={() => setGear(p => p.includes(g) ? p.filter(x => x !== g) : [...p, g])} className={`tac-chip ${gear.includes(g) ? '!border-olive-light !text-olive-light' : ''}`}>{g}</button>)}</div>
-        <textarea required rows={3} value={msg} onChange={e => setMsg(e.target.value)} className="tac-input" placeholder="Сообщение..." />
-        <div className="flex gap-2"><button type="button" onClick={onClose} className="tac-btn-ghost flex-1">Отмена</button><button type="submit" className="tac-btn-primary flex-1"><Send size={14} /> Отправить</button></div>
-      </form>
-    </Modal>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="tac-panel clip-corner w-full max-w-md p-6 relative animate-fade-up">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
+          <X size={18} />
+        </button>
+        <p className="font-mono text-[10px] text-olive-light uppercase tracking-widest mb-1">Отклик на операцию</p>
+        <h2 className="text-lg font-bold text-white mb-4">{contract.title}</h2>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-slate-400 mb-1">Ваше снаряжение (через запятую)</label>
+            <input
+              type="text"
+              required
+              placeholder="Multicam, GPNVG-18, M4A1, радио..."
+              value={gear}
+              onChange={(e) => setGear(e.target.value)}
+              className="tac-input w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-slate-400 mb-1">Сопроводительное сообщение</label>
+            <textarea
+              rows={3}
+              placeholder="Опыт, часовой пояс, готовность к брифингу..."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className="tac-input w-full"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="tac-btn-ghost text-xs">Отмена</button>
+            <button type="submit" className="tac-btn-primary text-xs flex items-center gap-1.5">
+              <Send size={14} /> Отправить отклик
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   )
 }
 
-export function LinkAccountsModal({ open, onClose }) {
+// 2. Модалка привязки Roblox аккаунта
+export function LinkAccountsModal({ onClose, showToast }) {
   const { user } = useAuth()
-  const [name, setName] = useState('')
+  const [robloxName, setRobloxName] = useState(user?.roblox_username || '')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
 
-  const handleVerifyRoblox = async () => {
-    if (!name.trim() || !user) return
-    setLoading(true); setError('')
+  const handleVerify = async (e) => {
+    e.preventDefault()
+    if (!robloxName.trim() || !supabase || !user) return
+    setLoading(true)
 
     try {
-      // Вызываем функцию Supabase
-      const { data, error: funcError } = await supabase.functions.invoke('verify-roblox', {
-        body: { username: name }
+      const { data, error } = await supabase.functions.invoke('verify-roblox', {
+        body: { username: robloxName.trim() }
       })
 
-      if (funcError) throw funcError
+      if (error || !data?.verified) {
+        showToast?.(data?.error || 'Игрок не найден в Roblox', 'error')
+        setLoading(false)
+        return
+      }
 
-      if (data.verified) {
-        // Сохраняем данные в профиль пользователя (в Supabase Auth)
-        await supabase.auth.updateUser({ 
-          data: { 
-            roblox_username: data.name, 
-            roblox_id: data.id,
-            roblox_verified: true 
-          } 
+      const { error: dbErr } = await supabase
+        .from('profiles')
+        .update({
+          roblox_id: String(data.id),
+          roblox_username: data.name,
+          roblox_verified: true,
         })
-        // Перезагружаем, чтобы Navbar и профиль обновились
-        window.location.reload()
+        .eq('id', user.id)
+
+      if (dbErr) {
+        showToast?.('Ошибка сохранения в базу: ' + dbErr.message, 'error')
       } else {
-        setError('Игрок с таким ником не найден в Roblox.')
+        showToast?.(`Аккаунт Roblox (${data.name}) успешно привязан! Обновите страницу.`, 'success')
+        onClose()
       }
     } catch (err) {
-      setError('Ошибка при проверке. Попробуйте позже.')
+      showToast?.('Ошибка соединения с сервером проверки', 'error')
     } finally {
       setLoading(false)
     }
   }
 
-  const handleUnlink = async () => {
-    await supabase.auth.updateUser({ data: { roblox_username: null, roblox_id: null, roblox_verified: false } })
-    window.location.reload()
-  }
-
   return (
-    <Modal open={open} onClose={onClose} title="Привязка аккаунтов" subtitle="Верификация Roblox для доступа к контрактам">
-      <div className="space-y-4">
-        
-        {/* Discord блок */}
-        <div className="tac-panel p-4 flex justify-between items-center">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="tac-panel clip-corner w-full max-w-md p-6 relative animate-fade-up">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
+          <X size={18} />
+        </button>
+        <h2 className="font-mono text-sm uppercase tracking-wider text-white mb-1">Привязка аккаунтов</h2>
+        <p className="text-xs text-slate-400 mb-4">Укажите ваш точный никнейм в Roblox для верификации профиля.</p>
+
+        <div className="bg-white/[0.03] border border-white/10 rounded p-3 mb-4 flex items-center justify-between">
           <div>
-            <p className="font-mono text-[12.5px] font-bold text-white uppercase">Discord</p>
-            <p className="text-[11px] text-slate-500 mt-1">Основной аккаунт</p>
+            <p className="font-mono text-[10px] text-slate-500 uppercase">Discord</p>
+            <p className="text-xs text-white font-medium">{user?.discord_username}</p>
           </div>
-          {user ? <span className="text-xs text-emerald-400 flex gap-1"><CheckCircle2 size={14}/> {user.discord_username}</span> : <span className="text-xs text-red-400">Войдите</span>}
-        </div>
-        
-        {/* Roblox блок */}
-        <div className="tac-panel p-4">
-          <div className="flex justify-between items-start mb-3">
-            <div>
-              <p className="font-mono text-[12.5px] font-bold text-white uppercase">Roblox</p>
-              <p className="text-[11px] text-slate-500 mt-1">Проверка через API Roblox</p>
-            </div>
-            {user?.roblox_verified ? (
-               <span className="text-xs text-emerald-400 flex gap-1"><CheckCircle2 size={14}/> {user.roblox_username}</span>
-            ) : null}
-          </div>
-
-          {user?.roblox_verified ? (
-             <button onClick={handleUnlink} className="text-xs text-red-400 flex gap-1.5 mt-2 hover:text-red-300"><Unlink size={14}/> Отвязать аккаунт</button>
-          ) : (
-            <div>
-              <div className="flex gap-2">
-                <input 
-                  value={name} 
-                  onChange={e => setName(e.target.value)} 
-                  className="tac-input" 
-                  placeholder="Ваш ник в Roblox" 
-                />
-                <button 
-                  onClick={handleVerifyRoblox} 
-                  disabled={loading || !name.trim()} 
-                  className="tac-btn-primary !py-2 !px-4 text-xs shrink-0"
-                >
-                  {loading ? <Loader2 className="animate-spin" size={14}/> : 'Проверить'}
-                </button>
-              </div>
-              {error && <p className="text-red-400 text-[10px] mt-2 font-mono">{error}</p>}
-            </div>
-          )}
+          <span className="text-emerald-400 text-xs font-mono flex items-center gap-1">
+            <CheckCircle2 size={14} /> Подключен
+          </span>
         </div>
 
+        <form onSubmit={handleVerify} className="space-y-4">
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-slate-400 mb-1">Никнейм Roblox (Username)</label>
+            <input
+              type="text"
+              required
+              placeholder="Введите никнейм..."
+              value={robloxName}
+              onChange={(e) => setRobloxName(e.target.value)}
+              className="tac-input w-full"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="tac-btn-ghost text-xs">Закрыть</button>
+            <button type="submit" disabled={loading} className="tac-btn-primary text-xs flex items-center gap-1.5">
+              {loading ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+              {loading ? 'Проверка...' : 'Привязать Roblox'}
+            </button>
+          </div>
+        </form>
       </div>
-    </Modal>
+    </div>
   )
 }
 
-export function AuthPromptModal({ open, onClose, onLink }) {
+// 3. Модалка требования авторизации
+export function AuthPromptModal({ onClose }) {
+  const { loginDiscord } = useAuth()
+
   return (
-    <Modal open={open} onClose={onClose} title="Требуется вход">
-      <p className="text-xs text-slate-400 mb-5">Войдите через Discord, чтобы продолжить.</p>
-      <div className="flex gap-2"><button onClick={onClose} className="tac-btn-ghost flex-1">Отмена</button><button onClick={() => { onClose(); onLink() }} className="tac-btn-primary flex-1">Войти</button></div>
-    </Modal>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="tac-panel clip-corner w-full max-w-sm p-6 text-center relative animate-fade-up">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
+          <X size={18} />
+        </button>
+        <ShieldAlert size={36} className="mx-auto text-amber-tactical mb-3" />
+        <h2 className="text-base font-bold text-white uppercase font-mono mb-2">Требуется авторизация</h2>
+        <p className="text-xs text-slate-400 mb-5">Войдите через Discord, чтобы создавать контракты, откликаться на заказы и подавать заявки.</p>
+        <div className="flex flex-col gap-2">
+          <button onClick={loginDiscord} className="tac-btn-primary w-full justify-center text-xs">Войти через Discord</button>
+          <button onClick={onClose} className="tac-btn-ghost w-full justify-center text-xs">Отмена</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// 4. Модалка заявки на звание Актёра
+export function ActorApplyModal({ onClose, showToast }) {
+  const { submitActorRequest } = useAuth()
+  const [gear, setGear] = useState('')
+  const [experience, setExperience] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!gear.trim()) return
+    setSending(true)
+    const { error } = await submitActorRequest({ gear: gear.trim(), experience: experience.trim() })
+    setSending(false)
+
+    if (error) {
+      showToast?.(error, 'error')
+    } else {
+      showToast?.('Заявка на звание Актёра отправлена на проверку!', 'success')
+      onClose()
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="tac-panel clip-corner w-full max-w-md p-6 relative animate-fade-up">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
+          <X size={18} />
+        </button>
+        <div className="flex items-center gap-2 text-emerald-400 mb-1">
+          <UserPlus size={16} />
+          <h2 className="font-mono text-sm uppercase tracking-wider">Заявка в состав актёров</h2>
+        </div>
+        <p className="text-xs text-slate-400 mb-4">Укажите ваше снаряжение в BRM5 и опыт участия в РП/OPFOR.</p>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-slate-400 mb-1">Снаряжение и униформа *</label>
+            <input
+              type="text"
+              required
+              placeholder="Multicam, GPNVG-18, M4A1, техника..."
+              value={gear}
+              onChange={(e) => setGear(e.target.value)}
+              className="tac-input w-full"
+            />
+          </div>
+
+          <div>
+            <label className="block font-mono text-[10px] uppercase text-slate-400 mb-1">Опыт и специализация</label>
+            <textarea
+              rows={3}
+              placeholder="Участие в милсим-ивентах, съёмках синематиков..."
+              value={experience}
+              onChange={(e) => setExperience(e.target.value)}
+              className="tac-input w-full"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="tac-btn-ghost text-xs">Отмена</button>
+            <button type="submit" disabled={sending} className="tac-btn-primary text-xs">
+              {sending ? 'Отправка...' : 'Отправить заявку'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   )
 }

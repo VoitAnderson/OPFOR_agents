@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import { Trash2, ArrowLeft, CheckCircle2, XCircle, ShieldAlert, UserCheck, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
+import { supabase, sendNotification } from '../lib/supabase'
 
 const ROLES = [
   ['guest', 'Гость'], ['actor', 'Актёр'], ['client', 'Заказчик'],
   ['both', 'Актёр + Заказчик'], ['moderator', 'Модерация'], ['admin', 'Администрация'],
 ]
+
+const ROLE_LABELS = Object.fromEntries(ROLES)
 
 export default function AdminPanel({ contracts, setContracts, pendingContracts, onApprove, onReject, onRolesUpdated, showToast, onBack }) {
   const { user } = useAuth()
@@ -40,14 +42,27 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
   const handleActor = async (req, ok) => {
     const { error } = await supabase.from('actor_requests').update({ status: ok ? 'approved' : 'rejected' }).eq('id', req.id)
     if (error) return showToast?.(error.message, 'error')
+
     if (ok) {
       const cur = req.profile?.role || 'guest'
       const role = cur === 'guest' ? 'actor' : cur === 'client' ? 'both' : cur
       await supabase.from('profiles').update({
-        role, bio: req.experience || null, tags: req.gear.split(',').map(s => s.trim()).filter(Boolean),
+        role,
+        bio: req.experience || null,
+        tags: req.gear.split(',').map(s => s.trim()).filter(Boolean),
       }).eq('id', req.user_id)
       onRolesUpdated?.()
     }
+
+    await sendNotification(
+      req.user_id,
+      ok ? 'Заявка на Актёра одобрена!' : 'Заявка на Актёра отклонена',
+      ok
+        ? 'Вам присвоено звание Актёра. Теперь вы отображаетесь в каталоге и можете откликаться на контракты.'
+        : 'Ваша анкета не прошла проверку модерации.',
+      ok ? 'success' : 'error'
+    )
+
     showToast?.(ok ? 'Принят в актёры!' : 'Отклонено', ok ? 'success' : 'info')
     load()
   }
@@ -57,6 +72,12 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
     if (error) return showToast?.(error.message, 'error')
     setProfiles(prev => prev.map(p => (p.id === id ? { ...p, role } : p)))
     onRolesUpdated?.()
+    await sendNotification(
+      id,
+      'Изменён ранг профиля',
+      `Администратор назначил вам новый ранг: ${ROLE_LABELS[role] || role}.`,
+      'warning'
+    )
     showToast?.('Ранг обновлён!', 'success')
   }
 
@@ -85,7 +106,7 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
         ))}
       </div>
 
-      {/* 2. Контракты на модерации (точное совпадение с CreateForm) */}
+      {/* 2. Контракты на модерации */}
       <div className="mb-8">
         <h2 className="text-sm font-mono text-amber-tactical mb-3 uppercase">Контракты на модерации ({pendingContracts.length})</h2>
         {!pendingContracts.length ? <p className="text-slate-500 text-sm">Нет заказов.</p> : pendingContracts.map(c => (

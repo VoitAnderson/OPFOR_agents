@@ -1,28 +1,35 @@
 import { useState } from 'react'
-import { Crosshair, ChevronDown, LogOut, Link2, ShieldAlert, UserCheck, Briefcase } from 'lucide-react'
+import { Crosshair, ChevronDown, LogOut, Link2, ShieldAlert, UserPlus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Avatar } from './UI'
+import NotificationsBell from './NotificationsBell'
+
 
 const TABS = [
   { id: 'board', label: 'Контракты' },
   { id: 'create', label: 'Создать' },
+  { id: 'client_orders', label: 'Мои заказы' },
   { id: 'actors', label: 'Актеры' },
   { id: 'apps', label: 'Мои отклики' },
+  { id: 'chat', label: 'Онлайн чат' },
 ]
 
+
 const ROLE_BADGES = {
+  guest: { label: 'ГОСТЬ', style: 'text-slate-400 bg-slate-500/10 border-slate-500/30' },
   actor: { label: 'АКТЁР', style: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
   client: { label: 'ЗАКАЗЧИК', style: 'text-amber-400 bg-amber-500/10 border-amber-500/30' },
-  both: { label: 'УНИВЕРСАЛ', style: 'text-sky-400 bg-sky-500/10 border-sky-500/30' },
+  both: { label: 'АКТЁР + ЗАКАЗЧИК', style: 'text-sky-400 bg-sky-500/10 border-sky-500/30' },
   moderator: { label: 'МОДЕРАЦИЯ', style: 'text-purple-400 bg-purple-500/10 border-purple-500/30' },
   admin: { label: 'АДМИН', style: 'text-red-400 bg-red-500/10 border-red-500/30' },
 }
 
-export default function Navbar({ tab, setTab, onLink }) {
-  const { user, loginDiscord, logout, updateRole } = useAuth()
+export default function Navbar({ tab, setTab, onLink, onApplyActor }) {
+  const { user, loginDiscord, logout } = useAuth()
   const [menu, setMenu] = useState(false)
 
-  const badge = user ? (ROLE_BADGES[user.role] || ROLE_BADGES.actor) : null
+  const badge = user ? (ROLE_BADGES[user.role] || ROLE_BADGES.guest) : null
+  const canApplyActor = user && (user.role === 'guest' || user.role === 'client')
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-ink-900/90 backdrop-blur-md">
@@ -53,14 +60,15 @@ export default function Navbar({ tab, setTab, onLink }) {
               onClick={() => setTab('admin')} 
               className={`px-3 py-2 rounded font-mono text-[11.5px] uppercase tracking-wider transition-colors flex items-center gap-1.5 ${tab === 'admin' ? 'text-red-400 bg-red-500/10' : 'text-red-400/70 hover:text-red-400'}`}
             >
-              <ShieldAlert size={14} /> {user.isAdmin ? 'Админка' : 'Модерация'}
+              <ShieldAlert size={14} /> {user.isAdmin ? 'Управление' : 'Модерация'}
             </button>
           )}
         </nav>
 
         <div className="flex items-center gap-2">
-          {user ? (
-            <div className="relative">
+  <NotificationsBell />
+  {user ? (
+    <div className="relative">
               <button onClick={() => setMenu(!menu)} className="flex items-center gap-2 border border-white/10 rounded px-2.5 py-1.5 hover:border-olive-light/40 transition-colors">
                 <Avatar name={user.discord_username} size={24} />
                 <span className="hidden sm:block text-xs text-slate-200 max-w-[100px] truncate">{user.discord_username}</span>
@@ -75,37 +83,25 @@ export default function Navbar({ tab, setTab, onLink }) {
                   <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
                   <div className="absolute right-0 mt-2 w-60 z-20 tac-panel clip-corner p-2">
                     <div className="px-3 py-2 border-b border-white/[0.06] mb-1">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1">
                         <p className="font-mono text-[10px] text-slate-500 uppercase">Оператор</p>
                         <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded border ${badge.style}`}>{badge.label}</span>
                       </div>
                       <p className="text-sm text-white truncate mt-0.5">{user.discord_username}</p>
                     </div>
 
-                    {/* Переключение ранга для обычных игроков */}
-                    {!user.isMod && (
-                      <div className="px-2 py-1.5 border-b border-white/[0.06] mb-1">
-                        <p className="font-mono text-[9px] text-slate-500 uppercase px-1 mb-1">Режим профиля</p>
-                        <div className="grid grid-cols-2 gap-1">
-                          <button 
-                            onClick={() => updateRole('actor')} 
-                            className={`px-2 py-1.5 rounded text-[11px] flex items-center justify-center gap-1 border transition-colors ${user.role === 'actor' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'border-white/5 text-slate-400 hover:bg-white/5'}`}
-                          >
-                            <UserCheck size={12} /> Актёр
-                          </button>
-                          <button 
-                            onClick={() => updateRole('client')} 
-                            className={`px-2 py-1.5 rounded text-[11px] flex items-center justify-center gap-1 border transition-colors ${user.role === 'client' ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' : 'border-white/5 text-slate-400 hover:bg-white/5'}`}
-                          >
-                            <Briefcase size={12} /> Заказчик
-                          </button>
-                        </div>
-                      </div>
+                    {canApplyActor && (
+                      <button 
+                        onClick={() => { setMenu(false); onApplyActor() }} 
+                        className="w-full text-left px-3 py-2 text-xs text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 rounded flex gap-2 items-center mb-1 border border-emerald-500/20"
+                      >
+                        <UserPlus size={14}/> Подать заявку на Актёра
+                      </button>
                     )}
 
                     {user.isMod && (
                       <button onClick={() => { setMenu(false); setTab('admin') }} className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-white/5 rounded flex gap-2 items-center mb-1">
-                        <ShieldAlert size={14}/> {user.isAdmin ? 'Админ-панель' : 'Панель модерации'}
+                        <ShieldAlert size={14}/> Панель управления
                       </button>
                     )}
                     <button onClick={() => { setMenu(false); onLink() }} className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 rounded flex gap-2 items-center"><Link2 size={14}/> Привязать аккаунты</button>
@@ -122,4 +118,3 @@ export default function Navbar({ tab, setTab, onLink }) {
     </header>
   )
 }
-
