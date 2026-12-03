@@ -15,7 +15,6 @@ function TacticalHelicopter({ scrollProgress }) {
     if (tailRotorRef.current) tailRotorRef.current.rotation.x += delta * 32
 
     if (heliRef.current) {
-      // Вертолёт плавно вылетает в центр экрана при прокрутке (p от 0.2 до 0.8)
       const angle = t * 0.55
       heliRef.current.position.x = Math.cos(angle) * 2.2 - 0.5
       heliRef.current.position.z = Math.sin(angle) * 1.8 + 1.5
@@ -29,32 +28,26 @@ function TacticalHelicopter({ scrollProgress }) {
 
   return (
     <group ref={heliRef} scale={0.55}>
-      {/* Корпус */}
       <mesh>
         <boxGeometry args={[2.2, 0.7, 0.8]} />
         <meshStandardMaterial color="#1a261d" emissive="#2f4a1e" metalness={0.7} roughness={0.3} />
       </mesh>
-      {/* Яркий голографический каркас корпуса */}
       <mesh>
         <boxGeometry args={[2.24, 0.74, 0.84]} />
         <meshBasicMaterial color="#8bae4f" wireframe transparent opacity={0.45} />
       </mesh>
-      {/* Носовая кабина */}
       <mesh position={[1.3, -0.05, 0]} rotation={[0, 0, -0.35]}>
         <boxGeometry args={[0.75, 0.52, 0.74]} />
         <meshBasicMaterial color="#a3e635" wireframe />
       </mesh>
-      {/* Хвост */}
       <mesh position={[-1.85, 0.12, 0]}>
         <boxGeometry args={[1.8, 0.22, 0.22]} />
         <meshStandardMaterial color="#253629" emissive="#1e2e16" />
       </mesh>
-      {/* Киль */}
       <mesh position={[-2.65, 0.42, 0]} rotation={[0, 0, 0.3]}>
         <boxGeometry args={[0.32, 0.7, 0.08]} />
         <meshBasicMaterial color="#ef4444" wireframe />
       </mesh>
-      {/* Несущий винт */}
       <group ref={mainRotorRef} position={[0.1, 0.5, 0]}>
         <mesh>
           <boxGeometry args={[4.8, 0.03, 0.18]} />
@@ -65,7 +58,6 @@ function TacticalHelicopter({ scrollProgress }) {
           <meshBasicMaterial color="#bef264" transparent opacity={0.85} />
         </mesh>
       </group>
-      {/* Рулевой винт */}
       <group ref={tailRotorRef} position={[-2.7, 0.5, 0.12]}>
         <mesh>
           <boxGeometry args={[0.08, 0.9, 0.03]} />
