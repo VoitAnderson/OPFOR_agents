@@ -1,32 +1,29 @@
 import { useState, useEffect } from 'react'
-import { Trash2, ArrowLeft, CheckCircle2, XCircle, ShieldAlert, UserCheck, Users } from 'lucide-react'
+import { Trash2, ArrowLeft, CheckCircle2, XCircle, ShieldAlert, UserCheck, Users, HelpCircle, Send } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase, sendNotification } from '../lib/supabase'
 
-const ROLES = [
-  ['guest', 'Гость'], ['actor', 'Актёр'], ['client', 'Заказчик'],
-  ['both', 'Актёр + Заказчик'], ['moderator', 'Модерация'], ['admin', 'Администрация'],
-]
-
+const ROLES = [['guest', 'Гость'], ['actor', 'Актёр'], ['client', 'Заказчик'], ['both', 'Актёр + Заказчик'], ['moderator', 'Модерация'], ['admin', 'Администрация']]
 const ROLE_LABELS = Object.fromEntries(ROLES)
 
 export default function AdminPanel({ contracts, setContracts, pendingContracts, onApprove, onReject, onRolesUpdated, showToast, onBack }) {
   const { user } = useAuth()
   const [reqs, setReqs] = useState([])
   const [profiles, setProfiles] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [tickets, setTickets] = useState([])
+  const [replies, setReplies] = useState({})
 
   const load = async () => {
     if (!supabase) return
-    setLoading(true)
-    const [{ data: users }, { data: requests }] = await Promise.all([
+    const [{ data: u }, { data: r }, { data: t }] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('actor_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+      supabase.from('support_tickets').select('*').eq('status', 'open').order('created_at', { ascending: false }),
     ])
-    const map = Object.fromEntries((users || []).map(u => [u.id, u]))
-    setProfiles(users || [])
-    setReqs((requests || []).map(r => ({ ...r, profile: map[r.user_id] })))
-    setLoading(false)
+    const map = Object.fromEntries((u || []).map(x => [x.id, x]))
+    setProfiles(u || [])
+    setReqs((r || []).map(x => ({ ...x, profile: map[x.user_id] })))
+    setTickets(t || [])
   }
 
   useEffect(() => { if (user?.isMod) load() }, [user])
@@ -42,42 +39,34 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
   const handleActor = async (req, ok) => {
     const { error } = await supabase.from('actor_requests').update({ status: ok ? 'approved' : 'rejected' }).eq('id', req.id)
     if (error) return showToast?.(error.message, 'error')
-
     if (ok) {
       const cur = req.profile?.role || 'guest'
       const role = cur === 'guest' ? 'actor' : cur === 'client' ? 'both' : cur
-      await supabase.from('profiles').update({
-        role,
-        bio: req.experience || null,
-        tags: req.gear.split(',').map(s => s.trim()).filter(Boolean),
-      }).eq('id', req.user_id)
+      await supabase.from('profiles').update({ role, bio: req.experience || null, tags: req.gear.split(',').map(s => s.trim()).filter(Boolean) }).eq('id', req.user_id)
       onRolesUpdated?.()
     }
+    await sendNotification(req.user_id, ok ? 'Заявка на Актёра одобрена!' : 'Заявка отклонена', ok ? 'Вам выдано звание Актёра.' : 'Анкета не прошла проверку.', ok ? 'success' : 'error')
+    showToast?.(ok ? 'Принят!' : 'Отклонено', ok ? 'success' : 'info')
+    load()
+  }
 
-    await sendNotification(
-      req.user_id,
-      ok ? 'Заявка на Актёра одобрена!' : 'Заявка на Актёра отклонена',
-      ok
-        ? 'Вам присвоено звание Актёра. Теперь вы отображаетесь в каталоге и можете откликаться на контракты.'
-        : 'Ваша анкета не прошла проверку модерации.',
-      ok ? 'success' : 'error'
-    )
-
-    showToast?.(ok ? 'Принят в актёры!' : 'Отклонено', ok ? 'success' : 'info')
+  const replyTicket = async (t) => {
+    const text = (replies[t.id] || '').trim()
+    if (!text) return
+    const { error } = await supabase.from('support_tickets').update({ reply: text, status: 'answered' }).eq('id', t.id)
+    if (error) return showToast?.(error.message, 'error')
+    await sendNotification(t.user_id, `Ответ поддержки: ${t.subject}`, text, 'info')
+    setReplies(p => ({ ...p, [t.id]: '' }))
+    showToast?.('Ответ отправлен!', 'success')
     load()
   }
 
   const changeRole = async (id, role) => {
     const { error } = await supabase.from('profiles').update({ role }).eq('id', id)
     if (error) return showToast?.(error.message, 'error')
-    setProfiles(prev => prev.map(p => (p.id === id ? { ...p, role } : p)))
+    setProfiles(p => p.map(x => (x.id === id ? { ...x, role } : x)))
     onRolesUpdated?.()
-    await sendNotification(
-      id,
-      'Изменён ранг профиля',
-      `Администратор назначил вам новый ранг: ${ROLE_LABELS[role] || role}.`,
-      'warning'
-    )
+    await sendNotification(id, 'Изменён ранг', `Новый ранг: ${ROLE_LABELS[role] || role}`, 'warning')
     showToast?.('Ранг обновлён!', 'success')
   }
 
@@ -88,14 +77,27 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
         <button onClick={onBack} className="tac-btn-ghost"><ArrowLeft size={16}/> Назад</button>
       </div>
 
-      {/* 1. Заявки на Актёра */}
+      <div className="mb-8">
+        <h2 className="text-sm font-mono text-sky-400 mb-3 uppercase flex items-center gap-2"><HelpCircle size={16}/> Поддержка ({tickets.length})</h2>
+        {!tickets.length ? <p className="text-slate-500 text-sm">Нет обращений.</p> : tickets.map(t => (
+          <div key={t.id} className="tac-panel p-4 mb-2 border-l-4 border-sky-400 space-y-2">
+            <p className="text-white font-bold text-sm">{t.subject} <span className="text-xs font-normal text-slate-400">• {t.sender_name}</span></p>
+            <p className="text-xs text-slate-300 bg-black/30 p-2 rounded">{t.message}</p>
+            <div className="flex gap-2">
+              <input value={replies[t.id] || ''} onChange={e => setReplies(p => ({ ...p, [t.id]: e.target.value }))} placeholder="Ответ..." className="tac-input flex-1 !py-1.5 text-xs" />
+              <button onClick={() => replyTicket(t)} className="tac-btn-primary !py-1.5 text-xs"><Send size={13}/> Ответить</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div className="mb-8">
         <h2 className="text-sm font-mono text-emerald-400 mb-3 uppercase flex items-center gap-2"><UserCheck size={16}/> Заявки на Актёра ({reqs.length})</h2>
         {!reqs.length ? <p className="text-slate-500 text-sm">Пусто.</p> : reqs.map(r => (
           <div key={r.id} className="tac-panel p-4 mb-2 flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-l-4 border-emerald-500">
             <div>
               <p className="text-white font-bold">{r.profile?.discord_username || 'Оператор'} {r.profile?.roblox_username && <span className="text-xs font-mono text-emerald-400">[{r.profile.roblox_username}]</span>}</p>
-              <p className="text-xs text-slate-300 mt-1">Снаряжение: {r.gear}</p>
+              <p className="text-xs text-slate-300">Снаряжение: {r.gear}</p>
               {r.experience && <p className="text-xs text-slate-400">Опыт: {r.experience}</p>}
             </div>
             <div className="flex gap-2">
@@ -106,9 +108,8 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
         ))}
       </div>
 
-      {/* 2. Контракты на модерации */}
       <div className="mb-8">
-        <h2 className="text-sm font-mono text-amber-tactical mb-3 uppercase">Контракты на модерации ({pendingContracts.length})</h2>
+        <h2 className="text-sm font-mono text-amber-tactical mb-3 uppercase">Контракты ({pendingContracts.length})</h2>
         {!pendingContracts.length ? <p className="text-slate-500 text-sm">Нет заказов.</p> : pendingContracts.map(c => (
           <div key={c.id} className="tac-panel p-4 mb-3 flex flex-col lg:flex-row justify-between gap-4 border-l-4 border-amber-tactical">
             <div className="space-y-2 flex-1">
@@ -117,7 +118,7 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
                 {c.role && <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-olive/20 text-olive-light uppercase">{c.role}</span>}
                 <span className="text-xs text-slate-400">• {c.client}</span>
               </div>
-              <p className="bg-black/30 p-2.5 rounded text-xs text-slate-300 whitespace-pre-line">{c.briefing || c.description}</p>
+              <p className="bg-black/30 p-2 rounded text-xs text-slate-300 whitespace-pre-line">{c.briefing || c.description}</p>
               <div className="flex flex-wrap gap-4 text-xs font-mono text-slate-400">
                 <span>Мест: <b className="text-white">{c.slots?.total ?? c.slots}</b></span>
                 <span>Оплата: <b className="text-amber-tactical">{c.payment?.type === 'robux' ? `${c.payment.amount} R$` : (c.payment?.type || 'Бесплатно')}</b></span>
@@ -133,28 +134,24 @@ export default function AdminPanel({ contracts, setContracts, pendingContracts, 
         ))}
       </div>
 
-      {/* 3. Управление рангами */}
       {user.isAdmin && (
         <div className="mb-8 tac-panel p-4">
           <h2 className="text-sm font-mono text-white mb-3 uppercase flex items-center gap-2"><Users size={16} className="text-red-400"/> Ранги ({profiles.length})</h2>
-          {loading ? <p className="text-xs text-slate-500">Загрузка...</p> : (
-            <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {profiles.map(p => (
-                <div key={p.id} className="flex justify-between items-center bg-white/[0.03] p-2 rounded">
-                  <span className="text-sm text-white truncate">{p.discord_username || p.display_name || 'Без имени'}</span>
-                  <select value={p.role} disabled={p.id === user.id} onChange={e => changeRole(p.id, e.target.value)} className="bg-ink-900 border border-white/15 rounded px-2 py-1 text-xs font-mono text-slate-200">
-                    {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="space-y-1.5 max-h-72 overflow-y-auto">
+            {profiles.map(p => (
+              <div key={p.id} className="flex justify-between items-center bg-white/[0.03] p-2 rounded">
+                <span className="text-sm text-white truncate">{p.discord_username || p.display_name || 'Без имени'}</span>
+                <select value={p.role} disabled={p.id === user.id} onChange={e => changeRole(p.id, e.target.value)} className="bg-ink-900 border border-white/15 rounded px-2 py-1 text-xs font-mono text-slate-200">
+                  {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      {/* 4. Активные контракты */}
       <div className="tac-panel p-4">
-        <h2 className="text-sm font-mono text-white mb-3 uppercase">Активные контракты ({contracts.length})</h2>
+        <h2 className="text-sm font-mono text-white mb-3 uppercase">Активные ({contracts.length})</h2>
         {contracts.map(c => (
           <div key={c.id} className="flex justify-between items-center bg-white/5 p-2 mb-1.5 rounded text-sm text-white">
             <span className="truncate pr-4">{c.title}</span>

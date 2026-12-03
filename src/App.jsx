@@ -12,6 +12,8 @@ import Toast from './components/Toast'
 import { ApplyModal, LinkAccountsModal, AuthPromptModal, ActorApplyModal } from './components/Modals'
 import { useAuth } from './context/AuthContext'
 import { supabase, sendNotification } from './lib/supabase'
+import SupportFaq from './components/SupportFaq'
+
 
 export default function App() {
   const { user, checkClientPromotion } = useAuth()
@@ -166,6 +168,7 @@ export default function App() {
         <Navbar tab={tab} setTab={setTab} onLink={() => setLinkOpen(true)} onApplyActor={() => setActorModalOpen(true)} />
 
         <main className="flex-1">
+          {tab === 'support' && <SupportFaq showToast={showToast} />}
           {tab === 'board' && <Board contracts={contracts} myApps={applications.filter(a => a.actor_id === user?.id)} actors={actors} onApply={(c) => user ? setApplyTarget(c) : setAuthPrompt(true)} onCreate={() => setTab('create')} />}
           {tab === 'create' && <CreateForm onCreate={handleCreate} onRequireAuth={() => setAuthPrompt(true)} />}
           {tab === 'client_orders' && (

@@ -12,7 +12,9 @@ const TABS = [
   { id: 'actors', label: 'Актеры' },
   { id: 'apps', label: 'Мои отклики' },
   { id: 'chat', label: 'Онлайн чат' },
+  { id: 'support', label: 'FAQ / Помощь' },
 ]
+
 
 
 const ROLE_BADGES = {
