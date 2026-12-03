@@ -15,15 +15,13 @@ export function AuthProvider({ children }) {
     }
 
     const m = sessionUser.user_metadata || {}
-
-    // Загружаем профиль и роль из базы Supabase
     const { data: profile } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', sessionUser.id)
       .single()
 
-    const role = profile?.role || 'actor'
+    const role = profile?.role || 'guest'
 
     setUser({
       id: sessionUser.id,
@@ -31,7 +29,7 @@ export function AuthProvider({ children }) {
       avatar_url: profile?.discord_avatar || m.avatar_url || null,
       roblox_username: profile?.roblox_username || null,
       roblox_verified: !!profile?.roblox_verified,
-      role, // 'actor' | 'client' | 'both' | 'moderator' | 'admin'
+      role, // 'guest' | 'actor' | 'client' | 'both' | 'moderator' | 'admin'
       isMod: role === 'moderator' || role === 'admin',
       isAdmin: role === 'admin',
     })
@@ -39,36 +37,52 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false)
-      return
-    }
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      loadUserProfile(session?.user)
-    })
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      loadUserProfile(session?.user)
-    })
-
+    if (!supabase) { setLoading(false); return }
+    supabase.auth.getSession().then(({ data: { session } }) => loadUserProfile(session?.user))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => loadUserProfile(session?.user))
     return () => subscription?.unsubscribe()
   }, [])
 
-  // Смена обычного ранга (Актёр <-> Заказчик) из меню профиля
-  const updateRole = async (newRole) => {
-    if (!supabase || !user) return
-    // Не даём случайно затереть права модератора/админа при клике
-    if (user.isMod) return
+  // Подача заявки на звание Актёра
+  const submitActorRequest = async ({ gear, experience }) => {
+    if (!supabase || !user) return { error: 'Необходимо войти в аккаунт' }
+    
+    // Проверяем, нет ли уже активной заявки
+    const { data: existing } = await supabase
+      .from('actor_requests')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('status', 'pending')
+      .maybeSingle()
+
+    if (existing) return { error: 'Ваша заявка уже находится на рассмотрении' }
 
     const { error } = await supabase
-      .from('profiles')
-      .update({ role: newRole })
-      .eq('id', user.id)
+      .from('actor_requests')
+      .insert({ user_id: user.id, gear, experience })
 
-    if (!error) {
-      setUser(prev => ({ ...prev, role: newRole }))
+    return { error: error?.message }
+  }
+
+  // Проверка количества контрактов (4+ -> звание Заказчика)
+  const checkClientPromotion = async (totalContractsCount) => {
+    if (!supabase || !user) return false
+    if (totalContractsCount < 4) return false
+
+    // Повышаем только Гостя (в Заказчика) или Актёра (в Универсала)
+    if (user.role === 'guest' || user.role === 'actor') {
+      const nextRole = user.role === 'actor' ? 'both' : 'client'
+      const { error } = await supabase
+        .from('profiles')
+        .update({ role: nextRole })
+        .eq('id', user.id)
+
+      if (!error) {
+        setUser(prev => ({ ...prev, role: nextRole }))
+        return true // Сообщаем UI, что ранг повышен!
+      }
     }
+    return false
   }
 
   const loginDiscord = async () => {
@@ -86,7 +100,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <Ctx.Provider value={{ user, loading, loginDiscord, logout, updateRole }}>
+    <Ctx.Provider value={{ user, loading, loginDiscord, logout, submitActorRequest, checkClientPromotion }}>
       {children}
     </Ctx.Provider>
   )
