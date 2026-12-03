@@ -6,14 +6,13 @@ import CreateForm from './components/CreateForm'
 import Applications from './components/Applications'
 import ClientOrders from './components/ClientOrders'
 import LiveChat from './components/LiveChat'
+import SupportFaq from './components/SupportFaq'
 import AdminPanel from './components/AdminPanel'
 import Footer from './components/Footer'
 import Toast from './components/Toast'
 import { ApplyModal, LinkAccountsModal, AuthPromptModal, ActorApplyModal } from './components/Modals'
 import { useAuth } from './context/AuthContext'
 import { supabase, sendNotification } from './lib/supabase'
-import SupportFaq from './components/SupportFaq'
-
 
 export default function App() {
   const { user, checkClientPromotion } = useAuth()
@@ -163,12 +162,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col relative bg-ink-900 overflow-hidden">
+    <div className="min-h-screen flex flex-col relative bg-transparent overflow-x-hidden">
       <div className="relative z-10 flex flex-col min-h-screen">
         <Navbar tab={tab} setTab={setTab} onLink={() => setLinkOpen(true)} onApplyActor={() => setActorModalOpen(true)} />
 
         <main className="flex-1">
-          {tab === 'support' && <SupportFaq showToast={showToast} />}
           {tab === 'board' && <Board contracts={contracts} myApps={applications.filter(a => a.actor_id === user?.id)} actors={actors} onApply={(c) => user ? setApplyTarget(c) : setAuthPrompt(true)} onCreate={() => setTab('create')} />}
           {tab === 'create' && <CreateForm onCreate={handleCreate} onRequireAuth={() => setAuthPrompt(true)} />}
           {tab === 'client_orders' && (
@@ -183,6 +181,7 @@ export default function App() {
           {tab === 'actors' && <Actors actors={actors} onInvite={(a) => showToast(`Приглашение для ${a.roblox_username || a.discord_username}`, 'info')} />}
           {tab === 'apps' && <Applications apps={applications.filter(a => a.actor_id === user?.id)} contracts={contracts} onBack={() => setTab('board')} />}
           {tab === 'chat' && <LiveChat />}
+          {tab === 'support' && <SupportFaq showToast={showToast} />}
           {tab === 'admin' && user?.isMod && (
             <AdminPanel
               contracts={contracts}

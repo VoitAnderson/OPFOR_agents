@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Crosshair, CheckCircle2, AlertCircle } from 'lucide-react'
 import { ROLE_TYPES, REWARD_TYPES } from '../lib/mock'
 import { useAuth } from '../context/AuthContext'
+import TacticalMap3D, { BRM5_LOCATIONS } from './TacticalMap3D'
 
 export default function CreateForm({ onCreate, onRequireAuth }) {
   const { user } = useAuth()
@@ -13,7 +14,8 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
     paymentType: 'robux', 
     amount: 150, 
     location: '', 
-    date: '' 
+    date: '',
+    mapPoint: BRM5_LOCATIONS[0],
   })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
@@ -27,18 +29,14 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
     e.preventDefault()
     if (!user) return onRequireAuth()
     
-    // Валидация
     if (form.title.trim().length < 5) return setError('Название должно быть не короче 5 символов')
     if (form.title.length > 60) return setError('Название не должно превышать 60 символов')
-    
     if (form.description.trim().length < 20) return setError('Описание должно быть не короче 20 символов')
     if (form.description.length > 500) return setError('Описание не должно превышать 500 символов')
-    
     if (Number(form.slots) < 1 || Number(form.slots) > 50) return setError('Количество мест должно быть от 1 до 50')
     if (form.paymentType === 'robux' && Number(form.amount) < 1) return setError('Укажите сумму в R$ больше 0')
 
     setError('')
-    
     const clientName = user.discord_username || user.display_name || 'Безымянный оператор'
 
     onCreate({
@@ -52,11 +50,12 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
       slots: { filled: 0, total: Number(form.slots) },
       tags: ['Новый'], 
       date: form.date || new Date().toISOString(), 
-      location: form.location.trim() || 'Обсуждается', 
+      location: form.location.trim() || form.mapPoint.name, 
+      map_point: form.mapPoint,
       requirements: []
     })
     
-    setForm({ title: '', description: '', role: 'opfor', slots: 5, paymentType: 'robux', amount: 150, location: '', date: '' })
+    setForm({ title: '', description: '', role: 'opfor', slots: 5, paymentType: 'robux', amount: 150, location: '', date: '', mapPoint: BRM5_LOCATIONS[0] })
     setSuccess(true)
     setTimeout(() => setSuccess(false), 3000)
   }
@@ -77,8 +76,6 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
       )}
 
       <form onSubmit={submit} className="tac-panel p-6 space-y-5">
-        
-        {/* Название */}
         <div>
           <div className="flex justify-between items-end mb-1.5">
             <label className="tac-label !mb-0">Название операции *</label>
@@ -95,7 +92,6 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
           />
         </div>
 
-        {/* Описание */}
         <div>
           <div className="flex justify-between items-end mb-1.5">
             <label className="tac-label !mb-0">Брифинг / описание *</label>
@@ -107,12 +103,11 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
             rows={5} 
             value={form.description} 
             onChange={e => handleChange('description', e.target.value)} 
-            placeholder="Опишите сценарий: какие роли нужны, что будут делать актеры, какая цель операции. Чем подробнее, тем больше откликов."
+            placeholder="Опишите сценарий: какие роли нужны (POD, заложники, пилоты), снаряжение и цель операции."
             className="tac-input resize-none" 
           />
         </div>
 
-        {/* Роль и места */}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="tac-label">Тип роли</label>
@@ -126,7 +121,6 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
           </div>
         </div>
 
-        {/* Оплата */}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="tac-label">Тип оплаты</label>
@@ -142,11 +136,15 @@ export default function CreateForm({ onCreate, onRequireAuth }) {
           )}
         </div>
 
-        {/* Дополнительно */}
+        <div>
+          <label className="tac-label">Точка операции на 3D-карте Ronograd</label>
+          <TacticalMap3D value={form.mapPoint} onChange={pt => handleChange('mapPoint', pt)} />
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="tac-label">Локация / Сервер</label>
-            <input type="text" value={form.location} onChange={e => handleChange('location', e.target.value)} placeholder="Blacksite (US East)" className="tac-input" />
+            <label className="tac-label">Уточнение локации / Сервер</label>
+            <input type="text" value={form.location} onChange={e => handleChange('location', e.target.value)} placeholder={form.mapPoint.name} className="tac-input" />
           </div>
           <div>
             <label className="tac-label">Дата и время (опционально)</label>
