@@ -3,64 +3,95 @@
 @tailwind utilities;
 
 @layer base {
-  html { color-scheme: dark; }
   body {
-    @apply bg-ink-900 text-slate-300 font-sans antialiased;
+    background-color: #080908;
+    color: #e2e8f0;
+    background-image: 
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(110, 139, 61, 0.14), transparent),
+      linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
   }
-  ::selection { @apply bg-olive-light/40 text-white; }
 }
 
-@layer components {
-  .tac-panel { @apply bg-ink-700/80 border border-white/[0.06] backdrop-blur-sm; }
-  .tac-input { @apply w-full bg-ink-900/80 border border-white/10 rounded px-3 py-2.5 text-sm text-slate-200 placeholder:text-slate-600 font-mono focus:outline-none focus:border-olive-light/70 focus:ring-1 focus:ring-olive-light/30 transition-colors; }
-  .tac-label { @apply block text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500 mb-1.5; }
-  .tac-btn { @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none; }
-  .tac-btn-primary { @apply tac-btn bg-olive-light text-ink-900 hover:bg-[#7ba32b] shadow-[0_0_20px_-6px_rgba(107,142,35,0.8)]; }
-  .tac-btn-ghost { @apply tac-btn border border-white/10 text-slate-300 hover:border-olive-light/50 hover:text-white; }
-  .tac-chip { @apply inline-flex items-center gap-1 rounded-sm border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-wider text-slate-400; }
-  .clip-corner { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.tac-panel {
+  background: rgba(14, 16, 15, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px);
+  border-radius: 4px;
 }
 
-/* 3D Контейнер для топографического узора */
-.topo-container {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  perspective: 1000px;
-  display: flex;
+.tac-panel-interactive {
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tac-panel-interactive:hover {
+  border-color: rgba(163, 230, 53, 0.35);
+  background: rgba(18, 21, 19, 0.95);
+}
+
+.tac-input {
+  width: 100%;
+  background: rgba(8, 10, 9, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.8125rem;
+  color: #f8fafc;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.tac-input:focus {
+  border-color: #8bae4f;
+}
+
+.tac-btn-primary {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  gap: 0.45rem;
+  background: #6e8b3d;
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.55rem 1rem;
+  border-radius: 4px;
+  border: 1px solid rgba(163, 230, 53, 0.3);
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
-.topo-layer {
-  width: 200vw;
-  height: 200vh;
-  transition: transform 0.1s ease-out;
-  transform-style: preserve-3d;
-  opacity: 0.15; /* Легкая прозрачность, чтобы не перебивал контент */
+.tac-btn-primary:hover {
+  background: #7d9e46;
 }
 
-/* Анимации */
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+.tac-btn-primary:active {
+  transform: translateY(1px);
 }
-.animate-marquee { animation: marquee 45s linear infinite; }
-.animate-marquee:hover { animation-play-state: paused; }
 
-.perspective-container { perspective: 1200px; }
-.card-3d { transition: transform 0.15s ease-out, box-shadow 0.3s ease; transform-style: preserve-3d; }
-
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+.tac-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.55rem 1rem;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: all 0.15s ease;
 }
-.animate-fade-up { animation: fade-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-@keyframes slide-in {
-  from { opacity: 0; transform: translateX(50px) scale(0.95); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+.tac-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.18);
 }
-.animate-slide-in { animation: slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
